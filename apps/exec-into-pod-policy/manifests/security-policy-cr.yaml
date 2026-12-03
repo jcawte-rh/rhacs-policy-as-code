@@ -19,7 +19,7 @@ spec:
       deployment:
         name: ""
         scope:
-          cluster: managed2-sno
+          cluster: managed1-sno
           namespace: ""
           label: null
           clusterLabel: null
