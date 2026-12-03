@@ -33,6 +33,17 @@ Provision a Kubernetes Secret named `rhacs-central-api` in `rhacs-operator` befo
 | `central-url` | HTTPS base URL for RHACS Central, without a trailing path |
 | `api-token` | RHACS API token with permission to read and modify policies |
 
-Do not commit the token to Git. Use your cluster's secret-management mechanism to provision it. The Job verifies TLS certificates; configure Central with a certificate trusted by the container, or extend the Job to mount your organization's CA bundle. The Job has no Kubernetes API token or elevated pod privileges.
+Do not commit the token to Git. Use your cluster's secret-management mechanism to provision it. **For this isolated lab, the Job sets `CENTRAL_TLS_VERIFY` to `false`**, which disables both certificate-chain and hostname verification and prints a warning. Since the Job sends an API token, an intercepted connection could expose that token. Do not use this setting outside the lab.
+
+To restore verification, set `CENTRAL_TLS_VERIFY` to `"true"` in the Job. The container then uses its trusted roots. If Central uses a private CA, create a ConfigMap named `rhacs-central-ca` in `rhacs-operator`, with the CA bundle stored under `ca.crt`:
+
+```sh
+oc create configmap rhacs-central-ca \
+  -n rhacs-operator \
+  --from-file=ca.crt=/path/to/central-ca-bundle.pem \
+  --dry-run=client -o yaml | oc apply -f -
+```
+
+Include the CA certificate(s) that issued Central's certificate in PEM format. The Job mounts this ConfigMap when present and adds it to the system trust roots; TLS verification remains enabled. The Job has no Kubernetes API token or elevated pod privileges.
 
 To disable another built-in policy, update `POLICY_NAME` in that example's `disable-system-policy-job.yaml` and adjust its Job name as appropriate.
