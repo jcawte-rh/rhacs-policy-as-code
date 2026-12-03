@@ -1,10 +1,10 @@
 apiVersion: config.stackrox.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: mod-custom-privileged-container # Must be lowercase DNS-1123 compliant
+  name: customer-custom-privileged-container # Must be lowercase DNS-1123 compliant
   namespace: rhacs-operator                   # Must match the RHACS Central namespace
 spec:
-  policyName: 'MOD Custom: Exec into Pod'
+  policyName: 'Customer Custom: Exec into Pod'
   description: Alerts when Kubernetes API receives request to execute command in container
   rationale: '''pods/exec'' is non-standard approach for interacting with containers. Attackers with permissions could execute malicious code and compromise resources within a cluster'
   remediation: Restrict RBAC access to the 'pods/exec' resource according to the Principle of Least Privilege. Limit such usage only to development, testing or debugging (non-production) activities
