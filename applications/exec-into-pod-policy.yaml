@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:jcawte-rh/rhacs-policy-as-code.git
+    repoURL: https://github.com/jcawte-rh/rhacs-policy-as-code.git
     targetRevision: main
     path: apps/exec-into-pod-policy
     kustomize:
