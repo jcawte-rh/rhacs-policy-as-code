@@ -1,0 +1,115 @@
+apiVersion: config.stackrox.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: mod-custom-privileged-container # Must be lowercase DNS-1123 compliant
+  namespace: rhacs-operator                   # Must match the RHACS Central namespace
+spec:
+  policyName: 'MOD Custom: Exec into Pod'
+  description: Alerts when Kubernetes API receives request to execute command in container
+  rationale: '''pods/exec'' is non-standard approach for interacting with containers. Attackers with permissions could execute malicious code and compromise resources within a cluster'
+  remediation: Restrict RBAC access to the 'pods/exec' resource according to the Principle of Least Privilege. Limit such usage only to development, testing or debugging (non-production) activities
+  disabled: false
+  categories:
+    - Kubernetes Events
+  lifecycleStages:
+    - RUNTIME
+  eventSource: DEPLOYMENT_EVENT
+  exclusions:
+    - name: ""
+      deployment:
+        name: ""
+        scope:
+          cluster: managed2-sno
+          namespace: ""
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null    
+    - name: ""
+      deployment:
+        name: thanos-querier
+        scope:
+          cluster: ""
+          namespace: openshift-monitoring
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+    - name: ""
+      deployment:
+        name: thanos-querier
+        scope:
+          cluster: ""
+          namespace: openshift-monitoring
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+    - name: ""
+      deployment:
+        name: prometheus-k8s
+        scope:
+          cluster: ""
+          namespace: openshift-monitoring
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+    - name: ""
+      deployment:
+        name: ovnkube-node
+        scope:
+          cluster: ""
+          namespace: openshift-ovn-kubernetes
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+    - name: ""
+      deployment:
+        name: etcd-ci-ln-.*-master-\d+
+        scope:
+          cluster: ""
+          namespace: openshift-etcd
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+    - name: ""
+      deployment:
+        name: ""
+        scope:
+          cluster: ""
+          namespace: openshift
+          label: null
+          clusterLabel: null
+          namespaceLabel: null
+      image: null
+      expiration: null
+  scope: []
+  severity: HIGH_SEVERITY
+  enforcementActions:
+    - KILL_POD_ENFORCEMENT
+    - FAIL_KUBE_REQUEST_ENFORCEMENT
+  notifiers: []
+  policySections:
+    - sectionName: ""
+      policyGroups:
+        - fieldName: Kubernetes Resource
+          booleanOperator: OR
+          negate: false
+          values:
+            - value: PODS_EXEC
+  mitreAttackVectors:
+    - tactic: TA0002
+      techniques:
+        - T1609
+    - tactic: TA0002
+      techniques:
+        - T1059.004

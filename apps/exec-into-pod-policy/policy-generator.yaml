@@ -1,0 +1,28 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: PolicyGenerator
+metadata:
+  name: mod-rhacs-security-policies
+policyDefaults:
+  namespace: rhacs-operator
+  remediationAction: enforce
+  consolidateManifests: false
+  placement:
+    labelSelector:
+      matchExpressions:
+        - key: local-cluster
+          operator: Exists
+
+placementBindingDefaults:
+  name: "acs-policies"
+
+policies:
+  - name: rhacs-declarative-security-policies
+    categories:
+      - CM Configuration Management
+    controls:
+      - CM-2 Baseline Configuration
+    standards:
+      - NIST SP 800-53
+    manifests:
+      - path: manifests/security-policy-cr.yaml
+        name: exec-into-pod

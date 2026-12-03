@@ -1,0 +1,112 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: disable-rhacs-exec-into-pod
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 180
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: disable-policy
+          image: python:3.13-slim
+          imagePullPolicy: IfNotPresent
+          command:
+            - python3
+            - -c
+          args:
+            - |
+              import json
+              import os
+              from urllib.parse import quote
+              from urllib.request import Request, urlopen
+
+              central_url = os.environ["CENTRAL_URL"].rstrip("/")
+              if not central_url.startswith("https://"):
+                  raise SystemExit("CENTRAL_URL must use https://")
+
+              headers = {"Authorization": f"Bearer {os.environ['ROX_API_TOKEN']}"}
+
+              def api_request(path, method="GET", payload=None):
+                  data = json.dumps(payload).encode() if payload is not None else None
+                  request = Request(
+                      f"{central_url}{path}",
+                      data=data,
+                      headers=headers,
+                      method=method,
+                  )
+                  with urlopen(request, timeout=60) as response:
+                      return response.read()
+
+              policy_name = os.environ["POLICY_NAME"]
+              response = json.loads(api_request("/v1/policies"))
+              policies = response.get("policies")
+              if not isinstance(policies, list):
+                  raise SystemExit("RHACS policy list response has no policies array")
+
+              matches = [
+                  policy
+                  for policy in policies
+                  if isinstance(policy, dict) and policy.get("name") == policy_name
+              ]
+              if len(matches) != 1:
+                  raise SystemExit(
+                      f"Expected exactly one policy named {policy_name!r}; found {len(matches)}"
+                  )
+
+              policy = matches[0]
+              if policy.get("isDefault") is not True:
+                  raise SystemExit(
+                      f"Refusing to disable {policy_name!r}: RHACS does not identify it as a system policy"
+                  )
+
+              policy_id = policy.get("id")
+              if not isinstance(policy_id, str) or not policy_id:
+                  raise SystemExit(f"RHACS returned no ID for {policy_name!r}")
+
+              if policy.get("disabled") is True:
+                  print(f"RHACS system policy {policy_name!r} is already disabled")
+              else:
+                  api_request(
+                      f"/v1/policies/{quote(policy_id, safe='')}",
+                      method="PATCH",
+                      payload={"disabled": True},
+                  )
+                  print(f"Disabled RHACS system policy {policy_name!r}")
+          env:
+            - name: CENTRAL_URL
+              valueFrom:
+                secretKeyRef:
+                  name: rhacs-central-api
+                  key: central-url
+            - name: ROX_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: rhacs-central-api
+                  key: api-token
+            - name: POLICY_NAME
+              value: "Kubernetes Actions: Exec into Pod"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true

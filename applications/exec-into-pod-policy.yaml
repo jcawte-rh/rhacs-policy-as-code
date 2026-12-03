@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rhacs-exec-into-pod-policy
+  namespace: openshift-gitops
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:jcawte-rh/rhacs-policy-as-code.git
+    targetRevision: main
+    path: apps/exec-into-pod-policy
+    kustomize:
+      buildOptions: --enable-alpha-plugins
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rhacs-operator
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
